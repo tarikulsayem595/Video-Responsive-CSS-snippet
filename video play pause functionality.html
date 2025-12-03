@@ -1,0 +1,153 @@
+<div class="collateral-control-container">
+  <button class="collateral-toggle-btn" aria-label="Play">
+    <svg class="icon-play" xmlns="http://www.w3.org/2000/svg" height="48px" viewBox="0 0 24 24" width="48px" fill="#FFFFFF"><path d="M0 0h24v24H0V0z" fill="none"/><path d="M8 5v14l11-7L8 5z"/></svg>
+    <svg class="icon-pause" xmlns="http://www.w3.org/2000/svg" height="48px" viewBox="0 0 24 24" width="48px" fill="#FFFFFF" style="display:none;"><path d="M0 0h24v24H0V0z" fill="none"/><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+    
+    <span class="collateral-tooltip">Click to start</span>
+  </button>
+</div>
+
+<style>
+  /* Force the parent Elementor section to handle absolute positioning */
+  .collateral-video { 
+      position: relative !important; 
+      /* Ensures the thumbnail image is visible */
+      background-size: cover;
+      background-position: center;
+  }
+  
+  /* Initial state: Video is hidden (showing the Elementor Background Image instead) */
+  .collateral-video .elementor-background-video-container { 
+      opacity: 0; 
+      transition: opacity 0.5s ease; 
+      z-index: 1; /* Video sits on top of background image when visible */
+  }
+
+  /* Control Container - FIXED CENTERING */
+  .collateral-control-container { 
+      position: absolute; /* Snaps to the edges of the parent section */
+      top: 250px; left: 0; right: 0; bottom: 0;
+      width: 100%; height: 100%; 
+      display: flex; 
+      justify-content: center; /* Horizontal Center */
+      align-items: center;     /* Vertical Center */
+      pointer-events: none;    /* Let clicks pass through empty areas */
+      z-index: 10;             /* Sit on top of everything */
+  }
+  
+  /* The Button */
+  .collateral-toggle-btn {
+    position: relative;
+    pointer-events: auto; /* Re-enable clicks just for the button */
+    background-color: rgba(84, 45, 135, 0.8); 
+    color: white; border: 2px solid white; border-radius: 50%; 
+    width: 80px; height: 80px; 
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    opacity: 1; transform: translateY(0);
+    transition: all 0.3s ease; box-sizing: border-box;
+  }
+  .collateral-toggle-btn:focus { outline: none; }
+  
+  /* Active State (Video Playing) - Hide Button */
+  .collateral-video.is-playing .collateral-toggle-btn {
+      opacity: 0;
+      transform: translateY(20px);
+      pointer-events: none;
+  }
+  
+  /* Active State HOVER (Bring button back) */
+  .collateral-video.is-playing:hover .collateral-toggle-btn {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+  }
+  
+  /* Hover Effects */
+  .collateral-toggle-btn:hover { background-color: rgba(179, 207, 124, 0.9); transform: scale(1.1); }
+  .collateral-video.is-playing .collateral-toggle-btn:hover { transform: scale(1.1) translateY(0); }
+
+  /* Tooltip */
+  .collateral-tooltip { 
+      position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); 
+      margin-bottom: 10px; background-color: #333; color: #fff; 
+      padding: 5px 10px; border-radius: 6px; white-space: nowrap; 
+      font-size: 12px; font-family: sans-serif; 
+      opacity: 0; visibility: hidden; transition: opacity 0.3s; 
+  }
+  .collateral-toggle-btn:hover .collateral-tooltip { opacity: 1; visibility: visible; }
+  .tooltip-hidden { display: none !important; }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    
+    // Find all control widgets
+    const controllers = document.querySelectorAll('.collateral-control-container');
+
+    controllers.forEach((controller) => {
+        // Find the parent Section
+        const sectionParent = controller.closest('.collateral-video');
+        
+        if (!sectionParent) {
+            console.warn('Collateral Video: Wrapper class .collateral-video not found.');
+            return;
+        }
+
+        // Define elements
+        const btn = controller.querySelector('.collateral-toggle-btn');
+        const playIcon = btn.querySelector('.icon-play');
+        const pauseIcon = btn.querySelector('.icon-pause');
+        const tooltip = btn.querySelector('.collateral-tooltip');
+        const videoEl = sectionParent.querySelector('video.elementor-background-video-hosted');
+        const videoContainer = sectionParent.querySelector('.elementor-background-video-container');
+
+        if (!videoEl || !btn) return;
+
+        let hasPlayedOnce = false;
+
+        btn.addEventListener('click', async function() {
+            if (videoEl.paused) {
+                // --- THE SAFETY SWITCH ---
+                // 1. Pause ALL other videos on the page
+                document.querySelectorAll('video.elementor-background-video-hosted').forEach(v => { 
+                    if(v !== videoEl) v.pause(); 
+                });
+                // 2. Reset the CSS state of other sections (show their play buttons again)
+                document.querySelectorAll('.collateral-video').forEach(s => { 
+                    if(s !== sectionParent) s.classList.remove('is-playing'); 
+                });
+                // 3. Reset all icons
+                document.querySelectorAll('.icon-pause').forEach(i => i.style.display = 'none');
+                document.querySelectorAll('.icon-play').forEach(i => i.style.display = 'block');
+                // -------------------------
+
+                if (!hasPlayedOnce) {
+                    videoEl.currentTime = 0;
+                    hasPlayedOnce = true;
+                    if (tooltip) tooltip.classList.add('tooltip-hidden');
+                }
+
+                sectionParent.classList.add('is-playing');
+                if(videoContainer) videoContainer.style.opacity = '1';
+                videoEl.muted = false; 
+
+                try {
+                    await videoEl.play();
+                    playIcon.style.display = 'none';
+                    pauseIcon.style.display = 'block';
+                } catch (error) {
+                    console.error("Playback failed", error);
+                }
+
+            } else {
+                videoEl.pause();
+                if(videoContainer) videoContainer.style.opacity = '0';
+                sectionParent.classList.remove('is-playing');
+                
+                playIcon.style.display = 'block';
+                pauseIcon.style.display = 'none';
+            }
+        });
+    });
+});
+</script>
